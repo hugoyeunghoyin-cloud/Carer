@@ -16,7 +16,7 @@
   ═══════════════════════════════════════ -->
   <header class="header" id="mainHeader">
     <div class="header-left">
-      <span class="header-logo">🏥</span>
+      <div class="header-logo-wrap">🏥</div>
       <div class="header-text">
         <h1 id="headerTitle">AR 抽痰訓練 · AR Sputum Extraction Training</h1>
         <p  id="headerSub">長者護理 · Elderly Care · 虛擬物品台 · Stage 1</p>
@@ -35,7 +35,7 @@
   </header>
 
   <!-- ═══════════════════════════════════════
-       SCENE
+       SCENE  (camera + canvas overlay)
   ═══════════════════════════════════════ -->
   <main class="scene">
 
@@ -46,10 +46,22 @@
     <canvas id="canvas" class="canvas"></canvas>
 
     <!-- ═══════════════════════════════════════
-         INVENTORY TABLE
+         DWELL RING  (follows index fingertip)
+    ═══════════════════════════════════════ -->
+    <div class="dwell-ring hidden" id="dwellRing">
+      <svg class="dwell-ring-svg" viewBox="0 0 44 44">
+        <circle class="dwell-ring-track" cx="22" cy="22" r="18"/>
+        <circle class="dwell-ring-fill"  cx="22" cy="22" r="18" id="dwellRingFill"/>
+      </svg>
+      <div class="dwell-ring-dot">👆</div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         VIRTUAL INVENTORY TABLE
     ═══════════════════════════════════════ -->
     <section class="table-wrap" id="tableWrap">
 
+      <!-- Table header -->
       <div class="table-header">
         <span class="table-icon">🗂️</span>
         <div class="table-header-text">
@@ -58,12 +70,12 @@
             Point your index finger at an item and hold for 2 seconds
           </p>
         </div>
+        <!-- Progress tracker: 3 items only -->
         <div class="progress-inline">
           <span class="prog-icon-sm" id="pi-expectorant">💊</span>
           <span class="prog-icon-sm" id="pi-glove">🧤</span>
           <span class="prog-icon-sm" id="pi-suction">🔧</span>
-          <span class="prog-icon-sm" id="pi-tube">🩺</span>
-          <span class="prog-count-sm" id="progCount">0 / 4</span>
+          <span class="prog-count-sm" id="progCount">0 / 3</span>
         </div>
       </div>
 
@@ -76,93 +88,90 @@
             <span class="tsb-hint"  id="tsbHint">Click any item to open directly</span>
           </div>
         </div>
-        <div class="tsb-tabs" id="tsbTabs"></div>
+        <div class="tsb-tabs" id="tsbTabs">
+          <!-- Populated by JS -->
+        </div>
         <button class="tsb-skip-all-btn" id="tsbSkipAllBtn">
           <span class="tsb-skip-all-icon">⚡</span>
           <span id="tsbSkipAllText">Skip All</span>
         </button>
       </div>
 
-      <!-- Item cards -->
+      <!-- ── Item Cards Row (3 items) ── -->
       <div class="items-row">
 
-        <!-- STEP 1 · Expectorant Spray -->
-        <div class="item-card" id="card-expectorant">
+        <!-- ─── STEP 1 · Expectorant Spray ─── -->
+        <div class="item-card" id="card-expectorant" data-key="expectorant">
           <div class="card-glow"></div>
           <div class="card-step-badge" id="badge-expectorant">STEP 1</div>
+
           <div class="card-img-wrap">
-            <img src="../Item/Expectorant_spray.png"
-                 class="card-img" alt="Expectorant Spray"
-                 onerror="this.style.display='none';
-                          document.getElementById('fb-expectorant').style.opacity='1'"/>
+            <img
+              src="../Item/Expectorant_spray.png"
+              class="card-img"
+              alt="Expectorant Spray"
+              onerror="this.style.display='none';
+                       document.getElementById('fb-expectorant').style.opacity='1'"/>
             <div class="card-fallback" id="fb-expectorant">💊</div>
           </div>
+
           <div class="card-body">
             <p class="card-name" id="cname-expectorant">Expectorant Spray</p>
             <p class="card-hint" id="chint-expectorant">Loosens thick mucus</p>
           </div>
+
           <div class="dwell-bar-wrap">
             <div class="dwell-bar-fill" id="bar-expectorant"></div>
           </div>
         </div>
 
-        <!-- STEP 2 · Protective Glove -->
-        <div class="item-card" id="card-glove">
+        <!-- ─── STEP 2 · Protective Glove ─── -->
+        <div class="item-card" id="card-glove" data-key="glove">
           <div class="card-glow"></div>
           <div class="card-step-badge" id="badge-glove">STEP 2</div>
+
           <div class="card-img-wrap">
-            <img src="../Item/Glove.png"
-                 class="card-img" alt="Protective Glove"
-                 onerror="this.style.display='none';
-                          document.getElementById('fb-glove').style.opacity='1'"/>
+            <img
+              src="../Item/Glove.png"
+              class="card-img"
+              alt="Protective Glove"
+              onerror="this.style.display='none';
+                       document.getElementById('fb-glove').style.opacity='1'"/>
             <div class="card-fallback" id="fb-glove">🧤</div>
           </div>
+
           <div class="card-body">
             <p class="card-name" id="cname-glove">Protective Glove</p>
             <p class="card-hint" id="chint-glove">PPE · Infection control</p>
           </div>
+
           <div class="dwell-bar-wrap">
             <div class="dwell-bar-fill" id="bar-glove"></div>
           </div>
         </div>
 
-        <!-- STEP 3 · Suction Machine -->
-        <div class="item-card" id="card-suction">
+        <!-- ─── STEP 3 · Suction Machine ─── -->
+        <div class="item-card" id="card-suction" data-key="suction">
           <div class="card-glow"></div>
           <div class="card-step-badge" id="badge-suction">STEP 3</div>
+
           <div class="card-img-wrap">
-            <img src="../Item/suction_machine.png"
-                 class="card-img" alt="Suction Machine"
-                 onerror="this.style.display='none';
-                          document.getElementById('fb-suction').style.opacity='1'"/>
+            <img
+              src="../Item/suction_machine.png"
+              class="card-img"
+              alt="Suction Machine"
+              onerror="this.style.display='none';
+                       document.getElementById('fb-suction').style.opacity='1'"/>
             <div class="card-fallback" id="fb-suction">🔧</div>
           </div>
+
           <div class="card-body">
             <p class="card-name" id="cname-suction">Suction Machine</p>
             <p class="card-hint" id="chint-suction">Negative pressure device</p>
           </div>
+
           <div class="dwell-bar-wrap">
             <div class="dwell-bar-fill" id="bar-suction"></div>
-          </div>
-        </div>
-
-        <!-- STEP 4 · Suction Catheter -->
-        <div class="item-card" id="card-tube">
-          <div class="card-glow"></div>
-          <div class="card-step-badge" id="badge-tube">STEP 4</div>
-          <div class="card-img-wrap">
-            <img src="../Item/Suction_tube.png"
-                 class="card-img" alt="Suction Catheter"
-                 onerror="this.style.display='none';
-                          document.getElementById('fb-tube').style.opacity='1'"/>
-            <div class="card-fallback" id="fb-tube">🩺</div>
-          </div>
-          <div class="card-body">
-            <p class="card-name" id="cname-tube">Suction Catheter</p>
-            <p class="card-hint" id="chint-tube">Direct airway clearance</p>
-          </div>
-          <div class="dwell-bar-wrap">
-            <div class="dwell-bar-fill" id="bar-tube"></div>
           </div>
         </div>
 
@@ -170,67 +179,76 @@
     </section><!-- /table-wrap -->
 
     <!-- ═══════════════════════════════════════
-         INFO PANEL
+         ITEM INFO PANEL
+         Shown after dwell 2s on a card.
+         Closed by ✊ fist gesture → plays video.
     ═══════════════════════════════════════ -->
-    <div class="info-panel hidden" id="infoPanel">
+    <aside class="info-panel hidden" id="infoPanel">
+
+      <!-- Top accent line (CSS ::before) -->
+
       <div class="panel-header">
-        <span class="panel-item-icon" id="panelIcon">💊</span>
+        <span class="panel-icon" id="panelIcon">💊</span>
         <div class="panel-header-text">
-          <h2 class="panel-title"    id="panelTitle">Item Name</h2>
-          <p  class="panel-subtitle" id="panelSubtitle">Description</p>
+          <h3 class="panel-title"    id="panelTitle">Item Name</h3>
+          <p  class="panel-subtitle" id="panelSubtitle">Subtitle</p>
         </div>
-        <button class="panel-close-btn" id="panelCloseBtn" aria-label="Close">✕</button>
+        <!-- ✕ button — mouse fallback only; gesture = fist -->
+        <button class="panel-close-btn" id="panelCloseBtn" aria-label="Close panel">✕</button>
       </div>
-      <div class="panel-body" id="panelBody"></div>
+
+      <!-- Item image + step list -->
+      <div class="panel-body" id="panelBody">
+        <!-- Populated by JS: populatePanel(key) -->
+      </div>
+
+      <!-- Footer hint -->
       <div class="panel-footer">
         <span class="panel-footer-hint" id="panelFooterHint">
           ✊ Fist to close · Video plays automatically
         </span>
       </div>
-    </div>
+
+    </aside><!-- /info-panel -->
 
     <!-- ═══════════════════════════════════════
-         FULLSCREEN VIDEO OVERLAY
-         · No skip button
-         · No tap hint
-         · No close button
-         · Locked — closes only when video ends
+         VIDEO OVERLAY
+         Shown after panel is closed.
+         Auto-closes when video ends — NO skip.
     ═══════════════════════════════════════ -->
     <div class="video-overlay hidden" id="videoOverlay">
 
-      <!-- Full-bleed video, letterboxed -->
-      <video id="itemVideo" class="item-video" playsinline preload="auto">
-        <source src="" type="video/mp4"/>
-      </video>
-
-      <!-- Only UI: thin progress bar at very bottom -->
-      <div class="video-progress-wrap">
+      <!-- Progress bar (top) -->
+      <div class="video-progress-track">
         <div class="video-progress-bar" id="videoProgressBar"></div>
       </div>
+
+      <video
+        id="itemVideo"
+        class="item-video"
+        playsinline
+        preload="none">
+        <source id="videoSource" src="" type="video/mp4"/>
+      </video>
+
+      <!-- NO skip button — video must play to end -->
 
     </div><!-- /video-overlay -->
 
     <!-- ═══════════════════════════════════════
-         DWELL RING  (follows fingertip)
-    ═══════════════════════════════════════ -->
-    <div class="dwell-ring hidden" id="dwellRing">
-      <svg viewBox="0 0 44 44" class="dwell-ring-svg">
-        <circle cx="22" cy="22" r="18" class="dwell-ring-track"/>
-        <circle cx="22" cy="22" r="18" class="dwell-ring-fill" id="dwellRingFill"/>
-      </svg>
-      <span class="dwell-ring-dot">☝️</span>
-    </div>
-
-    <!-- ═══════════════════════════════════════
-         TOAST
+         TOAST NOTIFICATION
     ═══════════════════════════════════════ -->
     <div class="toast hidden" id="toast">
       <span class="toast-icon" id="toastIcon">✅</span>
-      <span class="toast-msg"  id="toastMsg">Done</span>
+      <span class="toast-msg"  id="toastMsg">Message</span>
     </div>
 
   </main><!-- /scene -->
 
+  <!-- ═══════════════════════════════════════
+       JAVASCRIPT
+  ═══════════════════════════════════════ -->
   <script src="../jvas/jvas_S1code.js"></script>
+
 </body>
 </html>
