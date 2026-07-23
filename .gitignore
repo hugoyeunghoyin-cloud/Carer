@@ -1,0 +1,17 @@
+# WorkBuddy internal data
+.workbuddy/
+
+# Windows junk
+nul
+Thumbs.db
+desktop.ini
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Node
+node_modules/

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 5 — Timeline Flow</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: rgba(30, 41, 59, 0.8);
+    --border: rgba(148, 163, 184, 0.1);
+    --primary: #818cf8;
+    --primary-dim: rgba(129,140,248,0.1);
+    --success: #34d399;
+    --success-dim: rgba(52,211,153,0.1);
+    --warning: #fbbf24;
+    --text: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 1000px;
+  }
+  .design-label {
+    font-size: 11px; color: var(--text-muted);
+    letter-spacing: 0.06em; margin-bottom: 16px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .header h2 { font-size: 26px; font-weight: 800; }
+  .header p { font-size: 14px; color: var(--text-secondary); margin-top: 6px; }
+
+  /* Timeline */
+  .timeline {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    position: relative;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    top: 80px; left: 10%; right: 10%;
+    height: 2px;
+    background: var(--border);
+    z-index: 0;
+  }
+
+  .tl-step {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center;
+    position: relative; z-index: 1;
+    cursor: pointer;
+  }
+
+  .tl-node {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    margin-bottom: 20px;
+    transition: all 0.3s ease;
+  }
+  .tl-node-inner {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    overflow: hidden;
+    position: relative;
+  }
+  .tl-node.active .tl-node-inner {
+    border-color: var(--primary);
+    box-shadow: 0 0 32px rgba(129,140,248,0.3);
+  }
+  .tl-node.done .tl-node-inner {
+    border-color: var(--success);
+    box-shadow: 0 0 24px rgba(52,211,153,0.2);
+  }
+  .tl-node-img {
+    width: 50px; height: 50px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.4));
+  }
+  .tl-node-num {
+    position: absolute; top: -8px; right: -8px;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    color: var(--text-secondary);
+  }
+  .tl-step.active .tl-node-num { background: var(--primary); border-color: var(--primary); color: white; }
+  .tl-step.done .tl-node-num { background: var(--success); border-color: var(--success); color: white; }
+
+  .tl-pulse {
+    position: absolute; inset: -8px;
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    opacity: 0;
+  }
+  .tl-step.active .tl-pulse {
+    animation: pulse-out 1.5s ease-out infinite;
+  }
+  @keyframes pulse-out {
+    0% { transform: scale(1); opacity: 0.6; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+
+  .tl-info {
+    text-align: center;
+  }
+  .tl-name { font-size: 14px; font-weight: 700; }
+  .tl-desc { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+  .tl-dwell {
+    width: 80%; height: 3px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .tl-dwell-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--primary), #a78bfa);
+    transition: width 0.05s linear;
+  }
+
+  /* Preview panel */
+  .preview-panel {
+    margin-top: 48px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(16px);
+    display: flex;
+    overflow: hidden;
+  }
+  .pp-visual {
+    width: 280px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 32px;
+    background: radial-gradient(ellipse at center, rgba(129,140,248,0.06), transparent 60%);
+    flex-shrink: 0;
+  }
+  .pp-img-wrap {
+    width: 160px; height: 160px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pp-ring {
+    position: absolute; inset: -8px;
+    border-radius: 50%;
+    border: 1px solid rgba(129,140,248,0.15);
+    animation: spin-slow 8s linear infinite;
+  }
+  @keyframes spin-slow { to { transform: rotate(360deg); } }
+  .pp-img {
+    width: 110px; height: 110px;
+    object-fit: contain;
+    position: relative; z-index: 1;
+    filter: drop-shadow(0 8px 24px rgba(0,0,0,0.4));
+  }
+  .pp-info {
+    flex: 1; padding: 32px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .pp-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px;
+    background: var(--primary-dim);
+    border: 1px solid rgba(129,140,248,0.2);
+    border-radius: 100px;
+    font-size: 11px; font-weight: 700; color: var(--primary);
+    width: fit-content;
+    margin-bottom: 12px;
+  }
+  .pp-name { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+  .pp-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+  .pp-actions {
+    display: flex; gap: 12px; margin-top: 20px;
+  }
+  .pp-btn {
+    padding: 10px 20px;
+    border-radius: 100px;
+    font-size: 13px; font-weight: 600;
+    cursor: pointer;
+    border: none;
+  }
+  .pp-btn-primary {
+    background: var(--primary);
+    color: white;
+  }
+  .pp-btn-secondary {
+    background: rgba(255,255,255,0.04);
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+
+  @media (max-width: 768px) {
+    .timeline { flex-wrap: wrap; gap: 16px; }
+    .timeline::before { display: none; }
+    .preview-panel { flex-direction: column; }
+    .pp-visual { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="design-label">DESIGN 5 — TIMELINE FLOW</div>
+  <div class="header">
+    <h2>抽痰训练 — 操作流程</h2>
+    <p>按步骤顺序完成 · 手指指向节点停留 2 秒进入详情</p>
+  </div>
+
+  <!-- Timeline steps -->
+  <div class="timeline">
+    <div class="tl-step active">
+      <div class="tl-node active">
+        <div class="tl-pulse"></div>
+        <div class="tl-node-inner">
+          <img src="../Item/Expectorant_spray.png" class="tl-node-img" alt="化痰喷雾"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+          <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;font-size:30px;">💊</div>
+        </div>
+        <div class="tl-node-num">1</div>
+      </div>
+      <div class="tl-info">
+        <div class="tl-name">化痰喷雾</div>
+        <div class="tl-desc">松解痰液</div>
+        <div class="tl-dwell"><div class="tl-dwell-fill" style="width:60%"></div></div>
+      </div>
+    </div>
+
+    <div class="tl-step">
+      <div class="tl-node">
+        <div class="tl-node-inner">
+          <img src="../Item/Glove.png" class="tl-node-img" alt="防护手套"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+          <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;font-size:30px;">🧤</div>
+        </div>
+        <div class="tl-node-num">2</div>
+      </div>
+      <div class="tl-info">
+        <div class="tl-name">防护手套</div>
+        <div class="tl-desc">感染控制</div>
+        <div class="tl-dwell"><div class="tl-dwell-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="tl-step">
+      <div class="tl-node">
+        <div class="tl-node-inner">
+          <img src="../Item/suction_machine.png" class="tl-node-img" alt="吸痰机"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+          <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;font-size:30px;">🔧</div>
+        </div>
+        <div class="tl-node-num">3</div>
+      </div>
+      <div class="tl-info">
+        <div class="tl-name">吸痰机</div>
+        <div class="tl-desc">负压设备</div>
+        <div class="tl-dwell"><div class="tl-dwell-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="tl-step">
+      <div class="tl-node">
+        <div class="tl-node-inner">
+          <img src="../Item/Suction_tube.png" class="tl-node-img" alt="吸痰导管"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+          <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;font-size:30px;">🩺</div>
+        </div>
+        <div class="tl-node-num">4</div>
+      </div>
+      <div class="tl-info">
+        <div class="tl-name">吸痰导管</div>
+        <div class="tl-desc">气道清除</div>
+        <div class="tl-dwell"><div class="tl-dwell-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview panel -->
+  <div class="preview-panel">
+    <div class="pp-visual">
+      <div class="pp-img-wrap">
+        <div class="pp-ring"></div>
+        <img src="../Item/Expectorant_spray.png" class="pp-img" alt="化痰喷雾"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+        <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;font-size:60px;">💊</div>
+      </div>
+    </div>
+    <div class="pp-info">
+      <div class="pp-badge">● 步骤 1 / 4</div>
+      <div class="pp-name">化痰喷雾 Expectorant Spray</div>
+      <div class="pp-desc">用于松解患者呼吸道中浓稠的痰液，使后续吸痰操作更加顺畅。使用前请摇匀瓶身，距患者口鼻约15厘米处均匀喷洒，等待约30秒让药物发挥作用。</div>
+      <div class="pp-actions">
+        <button class="pp-btn pp-btn-primary">👆 停留 2 秒确认</button>
+        <button class="pp-btn pp-btn-secondary">跳过此步骤</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

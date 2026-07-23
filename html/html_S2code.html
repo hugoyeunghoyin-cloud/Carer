@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抽痰訓練 AR 互動系統 - Stage 2</title>
+    <link rel="stylesheet" href="../css/css_S2code.css">
+    
+    <!-- GSAP Core + ScrollTrigger -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    
+    <!-- MediaPipe Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+    <!-- ═══════════════════════════════════════
+         全螢幕背景圖片
+    ═══════════════════════════════════════ -->
+    <div id="backgroundImage" class="background-image">
+        <img src="../Item/Image_2.png" alt="抽痰訓練背景" id="elderlyImage">
+        
+        <!-- 口腔標記點 -->
+        <div id="mouthMarker" class="mouth-marker hidden">
+            <div class="mouth-indicator">
+                <div class="indicator-ring ring-1"></div>
+                <div class="indicator-ring ring-2"></div>
+                <div class="indicator-ring ring-3"></div>
+                <div class="mouth-icon">👄</div>
+                <div class="mouth-label">患者口腔位置</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         全螢幕資訊顯示區
+    ═══════════════════════════════════════ -->
+    <div id="infoScreen" class="fullscreen-info active">
+        <div class="info-container">
+            <div class="info-badge">
+                <span class="badge-icon">🏥</span>
+                <span class="badge-text">醫療訓練系統</span>
+            </div>
+            
+            <div class="info-text">
+                <h1 class="info-title">
+                    <span class="title-icon">🫁</span>
+                    <span>抽痰時機說明</span>
+                </h1>
+                
+                <div class="info-content">
+                    <div class="info-card timing-card">
+                        <div class="card-icon">⏰</div>
+                        <div class="card-content">
+                            <h3>抽痰時機</h3>
+                            <p>餐前 <strong>30 分鐘</strong> 或餐後 <strong>60 分鐘</strong></p>
+                        </div>
+                    </div>
+                    
+                    <div class="info-card oxygen-card">
+                        <div class="card-icon">💨</div>
+                        <div class="card-content">
+                            <h3>抽痰後處理</h3>
+                            <ul class="procedure-list">
+                                <li>
+                                    <span class="check-icon">✓</span>
+                                    <span>請讓病患進行深呼吸</span>
+                                </li>
+                                <li>
+                                    <span class="check-icon">✓</span>
+                                    <span>提供 1 分鐘的 100% 氧氣</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="countdown-display">
+                    <div class="countdown-circle">
+                        <svg class="countdown-svg" viewBox="0 0 100 100">
+                            <circle class="countdown-bg" cx="50" cy="50" r="45"></circle>
+                            <circle class="countdown-progress" cx="50" cy="50" r="45"></circle>
+                        </svg>
+                        <div class="countdown-number">
+                            <span id="countdown">3</span>
+                        </div>
+                    </div>
+                    <p class="countdown-text">系統即將啟動...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         AR 互動訓練區
+    ═══════════════════════════════════════ -->
+    <div id="arTrainingScreen" class="ar-screen">
+        
+        <!-- 攝影機畫面 (隱藏但運作中) -->
+        <video id="webcam" autoplay playsinline muted style="display: none;"></video>
+        
+        <!-- Canvas 畫布 (鏡像顯示) -->
+        <canvas id="canvas"></canvas>
+
+        <!-- 氧氣面罩圖片 (跟隨手部移動) -->
+        <div id="oxygenMask" class="oxygen-mask hidden">
+            <img src="../Item/Oxygen_mask.png" alt="氧氣面罩">
+        </div>
+
+        <!-- ═══════════════════════════════════════
+             操作提示浮動面板
+        ═══════════════════════════════════════ -->
+        <div id="tipPanel" class="tip-panel">
+            <div class="tip-header">
+                <span class="tip-icon">💡</span>
+                <h3 class="tip-title">操作提示</h3>
+            </div>
+            <div class="tip-content">
+                <p id="tipText" class="tip-text">請將食指指向發光的卡片並保持 2 秒</p>
+            </div>
+            <div class="tip-progress-bar">
+                <div class="tip-progress-fill" id="tipProgress"></div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+             手勢狀態顯示
+        ═══════════════════════════════════════ -->
+        <div id="handStatus" class="hand-status-panel">
+            <div class="status-header">
+                <span class="status-icon">👋</span>
+                <span class="status-label">手勢偵測</span>
+            </div>
+            <div class="status-body">
+                <div class="status-item">
+                    <span class="status-key">狀態：</span>
+                    <span id="gestureStatus" class="status-value">等待偵測...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-key">位置：</span>
+                    <span id="fingerPosition" class="status-value">X: - Y: -</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-key">口腔：</span>
+                    <span id="mouthStatus" class="status-value">偵測中...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+             虛擬物品庫 - 單行卡片式設計
+        ═══════════════════════════════════════ -->
+        <div id="virtualInventory" class="inventory-container">
+            
+            <!-- 標題區 -->
+            <div class="inventory-header">
+                <div class="header-left">
+                    <span class="header-icon">🎒</span>
+                    <div class="header-text">
+                        <h2 class="header-title">虛擬物品庫</h2>
+                        <p class="header-subtitle">請依序選擇醫療器材進行訓練</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="progress-badge">
+                        <span class="progress-icon">📊</span>
+                        <span class="progress-text">進度：<span id="progressCount">0/3</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 物品卡片列 -->
+            <div class="items-row">
+                
+                <!-- ITEM 1: 化痰噴劑 -->
+                <div class="item-card active-item" data-item="expectorant" id="card-expectorant">
+                    <!-- 高亮指示器 -->
+                    <div class="card-highlight"></div>
+                    
+                    <!-- 狀態徽章 -->
+                    <div class="card-status-badge" id="badge-expectorant">
+                        <span class="badge-icon">👆</span>
+                        <span class="badge-text">請選擇此項</span>
+                    </div>
+                    
+                    <!-- 物品編號 -->
+                    <div class="card-number">
+                        <span class="number-circle">1</span>
+                    </div>
+                    
+                    <!-- 物品圖片 -->
+                    <div class="card-image-wrapper">
+                        <div class="image-glow"></div>
+                        <img src="../Item/Expectorant_spray.png" alt="化痰噴劑" class="card-image">
+                    </div>
+                    
+                    <!-- 物品資訊 -->
+                    <div class="card-body">
+                        <div class="card-icon">💊</div>
+                        <h3 class="card-title">化痰噴劑</h3>
+                        <p class="card-description">用於軟化痰液，使其容易排出</p>
+                        <div class="card-tags">
+                            <span class="tag tag-priority">優先使用</span>
+                            <span class="tag tag-item">ITEM 1</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 進度條 -->
+                    <div class="card-progress-bar">
+                        <div class="progress-fill" id="progress-expectorant"></div>
+                    </div>
+                    
+                    <!-- 狀態指示 -->
+                    <div class="card-footer">
+                        <div class="status-indicator">
+                            <span class="status-dot" id="status-dot-expectorant"></span>
+                            <span class="status-text" id="status-text-expectorant">待選取</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ITEM 2: 無菌手套 -->
+                <div class="item-card" data-item="glove" id="card-glove">
+                    <div class="card-highlight"></div>
+                    
+                    <div class="card-status-badge locked" id="badge-glove">
+                        <span class="badge-icon">🔒</span>
+                        <span class="badge-text">等待中</span>
+                    </div>
+                    
+                    <div class="card-number">
+                        <span class="number-circle">2</span>
+                    </div>
+                    
+                    <div class="card-image-wrapper">
+                        <div class="image-glow"></div>
+                        <img src="../Item/Glove.png" alt="無菌手套" class="card-image">
+                    </div>
+                    
+                    <div class="card-body">
+                        <div class="card-icon">🧤</div>
+                        <h3 class="card-title">無菌手套</h3>
+                        <p class="card-description">保護雙手避免感染</p>
+                        <div class="card-tags">
+                            <span class="tag tag-item">ITEM 2</span>
+                        </div>
+                    </div>
+                    
+                    <div class="card-progress-bar">
+                        <div class="progress-fill" id="progress-glove"></div>
+                    </div>
+                    
+                    <div class="card-footer">
+                        <div class="status-indicator">
+                            <span class="status-dot" id="status-dot-glove"></span>
+                            <span class="status-text" id="status-text-glove">待選取</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ITEM 3: 抽痰機 -->
+                <div class="item-card" data-item="suction" id="card-suction">
+                    <div class="card-highlight"></div>
+                    
+                    <div class="card-status-badge locked" id="badge-suction">
+                        <span class="badge-icon">🔒</span>
+                        <span class="badge-text">等待中</span>
+                    </div>
+                    
+                    <div class="card-number">
+                        <span class="number-circle">3</span>
+                    </div>
+                    
+                    <div class="card-image-wrapper">
+                        <div class="image-glow"></div>
+                        <img src="../Item/suction_machine.png" alt="抽痰機" class="card-image">
+                    </div>
+                    
+                    <div class="card-body">
+                        <div class="card-icon">🔧</div>
+                        <h3 class="card-title">抽痰機</h3>
+                        <p class="card-description">用於抽吸痰液的主要設備</p>
+                        <div class="card-tags">
+                            <span class="tag tag-item">ITEM 3</span>
+                        </div>
+                    </div>
+                    
+                    <div class="card-progress-bar">
+                        <div class="progress-fill" id="progress-suction"></div>
+                    </div>
+                    
+                    <div class="card-footer">
+                        <div class="status-indicator">
+                            <span class="status-dot" id="status-dot-suction"></span>
+                            <span class="status-text" id="status-text-suction">待選取</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 底部提示 -->
+            <div class="inventory-footer">
+                <div class="footer-hint">
+                    <span class="hint-icon">💡</span>
+                    <span class="hint-text">請將手指指向<strong class="highlight-text">發光的卡片</strong>並保持 2 秒</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ═══════════════════════════════════════
+             物品詳情面板
+        ═══════════════════════════════════════ -->
+        <div id="itemDetailPanel" class="item-detail-panel hidden">
+            <div class="detail-container">
+                
+                <!-- 面板標題 -->
+                <div class="detail-header">
+                    <div class="detail-icon-wrapper">
+                        <span class="detail-icon" id="detailIcon">💊</span>
+                    </div>
+                    <div class="detail-title-group">
+                        <h2 class="detail-title" id="detailTitle">化痰噴劑</h2>
+                        <p class="detail-subtitle" id="detailSubtitle">用於軟化痰液,使其容易排出</p>
+                    </div>
+                    <button class="detail-close-btn" id="detailCloseBtn">
+                        <span>✕</span>
+                    </button>
+                </div>
+
+                <!-- 物品圖片 -->
+                <div class="detail-image-section">
+                    <div class="detail-image-wrapper">
+                        <img src="../Item/Expectorant_spray.png" alt="物品圖片" class="detail-image" id="detailImage">
+                        <div class="detail-image-glow"></div>
+                    </div>
+                </div>
+
+                <!-- 物品說明 -->
+                <div class="detail-body">
+                    <div class="detail-description" id="detailDescription">
+                        <h3 class="detail-section-title">📝 使用說明</h3>
+                        <p>稀釋並鬆動濃稠分泌物，使痰液更容易、更安全地清除。</p>
+                    </div>
+
+                    <div class="detail-steps" id="detailSteps">
+                        <h3 class="detail-section-title">📋 操作步驟</h3>
+                        <ol class="detail-steps-list">
+                            <li>使用前充分搖勻噴霧罐</li>
+                            <li>移除蓋子並垂直握持吸入器</li>
+                            <li>完全呼氣後，將吸嘴放入嘴唇之間</li>
+                            <li>用力按下並緩慢深吸氣</li>
+                            <li>屏住呼吸 10 秒，然後緩慢呼氣</li>
+                        </ol>
+                    </div>
+
+                    <div class="detail-warning" id="detailWarning">
+                        <div class="warning-icon">⚠️</div>
+                        <div class="warning-content">
+                            <h4 class="warning-title">安全注意事項</h4>
+                            <p>長者警示：口服噴霧前務必評估吞嚥反射，誤吸風險極高。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作按鈕 -->
+                <div class="detail-actions">
+                    <button class="detail-action-btn primary-btn" id="detailConfirmBtn">
+                        <span class="btn-icon">✓</span>
+                        <span class="btn-text">確認並繼續</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+             氧氣面罩使用教學面板
+        ═══════════════════════════════════════ -->
+        <div id="maskTutorial" class="mask-tutorial-panel hidden">
+            <div class="tutorial-container">
+                
+                <!-- 教學標題 -->
+                <div class="tutorial-header">
+                    <div class="tutorial-icon-wrapper">
+                        <span class="tutorial-icon">😷</span>
+                    </div>
+                    <div class="tutorial-title-group">
+                        <h2 class="tutorial-title">氧氣面罩使用教學</h2>
+                        <p class="tutorial-subtitle">請將氧氣面罩對準患者口鼻位置</p>
+                    </div>
+                </div>
+
+                <!-- 使用步驟 -->
+                <div class="tutorial-steps">
+                    <div class="step-card">
+                        <div class="step-number-badge">1</div>
+                        <div class="step-content">
+                            <h4 class="step-title">準備階段</h4>
+                            <p class="step-description">檢查氧氣面罩是否清潔,連接管路是否牢固</p>
+                        </div>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-number-badge">2</div>
+                        <div class="step-content">
+                            <h4 class="step-title">調整氧氣流量</h4>
+                            <p class="step-description">將氧氣流量調整至 100% (10-15 L/min)</p>
+                        </div>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-number-badge">3</div>
+                        <div class="step-content">
+                            <h4 class="step-title">覆蓋口鼻</h4>
+                            <p class="step-description">輕輕將面罩覆蓋在患者口鼻上,確保密合</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 實際操作區 -->
+                <div class="tutorial-practice">
+                    <h3 class="practice-title">
+                        <span class="practice-icon">🎯</span>
+                        <span>實際操作練習</span>
+                    </h3>
+                    <p class="practice-instruction">
+                        現在請移動您的手,氧氣面罩將會跟隨您的手部移動。<br>
+                        請將面罩對準患者的<strong>口腔位置 (👄 標記處)</strong>並保持 3 秒。
+                    </p>
+
+                    <!-- 操作進度 -->
+                    <div class="practice-progress-section">
+                        <div class="progress-header">
+                            <span class="progress-label">覆蓋進度</span>
+                            <span id="maskPercentage" class="progress-percentage">0%</span>
+                        </div>
+                        <div class="practice-progress-bar">
+                            <div class="practice-progress-fill" id="maskProgress">
+                                <span class="progress-text">將面罩對準口腔...</span>
+                                <div class="progress-shine"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 操作提示 -->
+                    <div class="practice-hints">
+                        <div class="hint-badge">
+                            <span class="badge-icon">👋</span>
+                            <span class="badge-text">移動手部</span>
+                        </div>
+                        <div class="hint-badge">
+                            <span class="badge-icon">🎯</span>
+                            <span class="badge-text">對準 👄 標記</span>
+                        </div>
+                        <div class="hint-badge">
+                            <span class="badge-icon">⏱️</span>
+                            <span class="badge-text">保持 3 秒</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 安全警示 -->
+                <div class="tutorial-warning">
+                    <div class="warning-icon">⚠️</div>
+                    <div class="warning-content">
+                        <h4 class="warning-title">安全注意事項</h4>
+                        <ul class="warning-list">
+                            <li>確保面罩完全覆蓋口鼻</li>
+                            <li>注意觀察患者呼吸狀況</li>
+                            <li>維持供氧 1 分鐘</li>
+                            <li>避免過度用力壓迫</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 關閉按鈕 -->
+                <div class="tutorial-actions">
+                    <button id="closeTutorialBtn" class="close-tutorial-button">
+                        <span class="btn-icon">✕</span>
+                        <span class="btn-text">跳過教學 (ESC)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+             完成訊息面板
+        ═══════════════════════════════════════ -->
+        <div id="completionPanel" class="completion-panel hidden">
+            <div class="completion-container">
+                
+                <!-- 成功動畫 -->
+                <div class="success-animation">
+                    <div class="success-circle">
+                        <div class="checkmark-wrapper">
+                            <span class="checkmark">✓</span>
+                        </div>
+                        <div class="success-particles">
+                            <span class="particle"></span>
+                            <span class="particle"></span>
+                            <span class="particle"></span>
+                            <span class="particle"></span>
+                            <span class="particle"></span>
+                            <span class="particle"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 完成訊息 -->
+                <h2 class="completion-title">訓練完成！</h2>
+                <p id="completionText" class="completion-message">
+                    您已成功完成所有物品的訓練和氧氣面罩覆蓋操作!
+                </p>
+
+                <!-- 統計資訊 -->
+                <div class="completion-stats">
+                    <div class="stat-card">
+                        <span class="stat-icon">⏱️</span>
+                        <span class="stat-label">完成時間</span>
+                        <span class="stat-value" id="completionTime">-</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-icon">🎯</span>
+                        <span class="stat-label">準確度</span>
+                        <span class="stat-value">100%</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-icon">⭐</span>
+                        <span class="stat-label">評分</span>
+                        <span class="stat-value">優秀</span>
+                    </div>
+                </div>
+
+                <!-- 下一步按鈕 -->
+                <button id="nextStepBtn" class="next-step-button">
+                    <span class="btn-text">繼續下一步</span>
+                    <span class="btn-arrow">→</span>
+                </button>
+
+                <!-- 返回按鈕 -->
+                <button id="backToTableBtn" class="back-button">
+                    <span class="btn-icon">←</span>
+                    <span class="btn-text">返回物品庫</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+             手部游標指示器
+        ═══════════════════════════════════════ -->
+        <div id="handCursor" class="hand-cursor">
+            <div class="cursor-ring-outer"></div>
+            <div class="cursor-ring-inner"></div>
+            <div class="cursor-dot"></div>
+        </div>
+
+        <!-- 懸停進度環 -->
+        <svg id="dwellRing" class="dwell-ring hidden" viewBox="0 0 80 80">
+            <circle class="ring-track" cx="40" cy="40" r="34"></circle>
+            <circle class="ring-fill" cx="40" cy="40" r="34" id="ringFill"></circle>
+            <text class="ring-percentage" x="40" y="45" id="ringPercentage">0%</text>
+        </svg>
+
+    </div>
+
+    <!-- JavaScript -->
+    <script src="../jvas/jvas_S2code.js"></script>
+
+</body>
+</html>

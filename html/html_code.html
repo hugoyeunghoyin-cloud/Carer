@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>抽痰Pro - Sputum Extraction Training</title>
+  <link rel="stylesheet" href="../css/css_code.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <!-- GSAP — drives all entrance / transition / selection motion -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+</head>
+<body>
+
+  <!-- LAYER 1: Background -->
+  <div id="bg-layer">
+    <img id="bg-img"
+      src="../Item/Gemini_Generated_Image_duyc8nduyc8nduyc.png"
+      alt="Hospital Background" />
+    <div id="bg-overlay"></div>
+  </div>
+
+  <!-- LAYER 2: Webcam + AR Canvas -->
+  <video id="webcam-video" autoplay playsinline muted></video>
+  <canvas id="ar-canvas"></canvas>
+
+  <!-- ══════════════════════════════════════
+       SCREEN A: Language Selection
+  ══════════════════════════════════════ -->
+  <div id="lang-select-screen" class="screen active">
+
+    <div id="title-block">
+      <div id="title-badge">
+        <span>🏥</span> AR MEDICAL TRAINING
+      </div>
+      <h1 id="main-title">
+        <span class="title-zh">抽痰訓練系統</span>
+        <span class="title-en">Sputum Extraction Pro</span>
+      </h1>
+      <p id="subtitle">將手懸停在語言卡片上 2 秒以選擇語言<br>Hover your hand over a language card for 2 seconds</p>
+    </div>
+
+    <div id="lang-cards-container">
+
+      <div class="lang-card" id="card-zh" data-lang="zh">
+        <div class="card-glow"></div>
+        <div class="card-inner">
+          <div class="lang-icon">🇹🇼</div>
+          <div class="lang-label-main">中文模式</div>
+          <div class="lang-label-sub">Chinese Mode</div>
+          <div class="hover-instruction">將手懸停於此區域 2 秒</div>
+          <svg class="progress-ring" viewBox="0 0 120 120">
+            <circle class="ring-bg"   cx="60" cy="60" r="52"/>
+            <circle class="ring-fill" id="ring-zh" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="countdown-text" id="count-zh">2.0</div>
+        </div>
+      </div>
+
+      <div class="lang-card" id="card-en" data-lang="en">
+        <div class="card-glow"></div>
+        <div class="card-inner">
+          <div class="lang-icon">🇬🇧</div>
+          <div class="lang-label-main">English Mode</div>
+          <div class="lang-label-sub">英文模式</div>
+          <div class="hover-instruction">Hover hand here for 2 sec</div>
+          <svg class="progress-ring" viewBox="0 0 120 120">
+            <circle class="ring-bg"   cx="60" cy="60" r="52"/>
+            <circle class="ring-fill" id="ring-en" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="countdown-text" id="count-en">2.0</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div id="hand-status-bar">
+      <div id="hand-dot" class="dot-inactive"></div>
+      <span id="hand-status-text">正在啟動手部追蹤... · Initializing hand tracking...</span>
+    </div>
+
+    <div id="cam-prompt" class="hidden">
+      <div class="prompt-box">
+        <div class="prompt-icon">📷</div>
+        <p>請允許攝影機存取以啟用 AR 手部追蹤<br/>Please allow camera access to enable AR hand tracking</p>
+        <button id="btn-allow-cam">允許 / Allow</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════
+       SCREEN B: Intro Video
+  ══════════════════════════════════════ -->
+  <div id="video-screen" class="screen hidden">
+
+    <!-- Full-screen video player -->
+    <video
+      id="intro-video"
+      playsinline
+      preload="auto"
+    ></video>
+
+    <!-- Video progress bar (bottom) -->
+    <div id="video-progress-wrap">
+      <div id="video-progress-bar">
+        <div id="video-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- AR Skip Button (top-right) -->
+    <div id="video-skip-btn">
+      <svg class="skip-ring-svg" viewBox="0 0 60 60">
+        <circle class="skip-ring-bg"   cx="30" cy="30" r="22"/>
+        <circle class="skip-ring-fill" id="skip-progress" cx="30" cy="30" r="22"/>
+      </svg>
+      <div class="skip-inner">
+        <span class="skip-icon">⏭</span>
+        <span class="skip-label">懸停跳過</span>
+        <span class="skip-count" id="video-skip-count">2.0s</span>
+      </div>
+      <div class="skip-hint">將手懸停於此 2 秒可跳過</div>
+    </div>
+
+    <!-- Video title overlay (fades out) -->
+    <div id="video-title-overlay">
+      <div id="video-title-badge">STAGE INTRO</div>
+      <div id="video-title-text"></div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════
+       SCREEN C: Transition Overlay
+  ══════════════════════════════════════ -->
+  <div id="transition-overlay" class="hidden">
+    <div id="transition-content">
+      <div class="trans-spinner"></div>
+      <div id="trans-text">載入中...</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       SCREEN D: Game (placeholder)
+  ══════════════════════════════════════ -->
+  <div id="game-screen" class="screen hidden">
+    <div id="game-placeholder">
+      <h2 id="game-welcome-text">遊戲即將開始...</h2>
+      <p id="game-lang-confirm"></p>
+    </div>
+  </div>
+
+  <script src="../jvas/jvas_code.js"></script>
+
+  <!-- Video progress updater -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const vid  = document.getElementById('intro-video');
+      const fill = document.getElementById('video-progress-fill');
+      const titleOverlay = document.getElementById('video-title-overlay');
+      const titleText    = document.getElementById('video-title-text');
+
+      vid.addEventListener('timeupdate', () => {
+        if (vid.duration) {
+          fill.style.width = (vid.currentTime / vid.duration * 100) + '%';
+        }
+      });
+
+      // Fade out title overlay after 3s of playback
+      vid.addEventListener('play', () => {
+        const lang = window.STATE ? window.STATE.language : 'zh';
+        titleText.textContent = lang === 'zh'
+          ? '陳先生的故事 — 緊急氣道清理'
+          : "Mr. Chen's Story — Emergency Airway Clearance";
+        if (typeof gsap !== 'undefined') {
+          gsap.fromTo(titleOverlay, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power2.out' });
+          gsap.to(titleOverlay, { autoAlpha: 0, y: -12, duration: 0.7, delay: 3, ease: 'power2.in' });
+        } else {
+          titleOverlay.classList.remove('fade-out');
+          setTimeout(() => titleOverlay.classList.add('fade-out'), 3000);
+        }
+      });
+    });
+  </script>
+
+</body>
+</html>

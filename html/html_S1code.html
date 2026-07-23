@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>抽痰訓練 Stage 1 · Sputum Extraction Stage 1</title>
+  <link rel="stylesheet" href="../css/css_S1code.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════
+       HEADER
+  ═══════════════════════════════════════ -->
+  <header class="header" id="mainHeader">
+    <div class="header-left">
+      <span class="header-logo">🏥</span>
+      <div class="header-text">
+        <h1 id="headerTitle">AR 抽痰訓練 · AR Sputum Extraction Training</h1>
+        <p  id="headerSub">長者護理 · Elderly Care · 虛擬物品台 · Stage 1</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-pill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Starting camera…</span>
+      </div>
+      <div class="lang-badge" id="langBadge">🌐 中文</div>
+      <div class="instruction-pill" id="instructionPill">
+        👆 Hover 2s = Open &nbsp;|&nbsp; ✊ Fist = Close panel
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════
+       SCENE
+  ═══════════════════════════════════════ -->
+  <main class="scene">
+
+    <!-- Live camera — CSS mirrored (scaleX -1) -->
+    <video id="video" autoplay muted playsinline class="video"></video>
+
+    <!-- Landmark canvas — NOT CSS mirrored; JS flips coords -->
+    <canvas id="canvas" class="canvas"></canvas>
+
+    <!-- ═══════════════════════════════════════
+         INVENTORY TABLE
+    ═══════════════════════════════════════ -->
+    <section class="table-wrap" id="tableWrap">
+
+      <div class="table-header">
+        <span class="table-icon">🗂️</span>
+        <div class="table-header-text">
+          <h2 class="table-title" id="tableTitle">Virtual Inventory Table</h2>
+          <p  class="table-sub"   id="tableSub">
+            Point your index finger at an item and hold for 2 seconds
+          </p>
+        </div>
+        <div class="progress-inline">
+          <span class="prog-icon-sm" id="pi-expectorant">💊</span>
+          <span class="prog-icon-sm" id="pi-glove">🧤</span>
+          <span class="prog-icon-sm" id="pi-suction">🔧</span>
+          <span class="prog-icon-sm" id="pi-tube">🩺</span>
+          <span class="prog-count-sm" id="progCount">0 / 4</span>
+        </div>
+      </div>
+
+      <!-- Quick-access bar -->
+      <div class="table-skip-bar" id="tableSkipBar">
+        <div class="tsb-left">
+          <span class="tsb-icon">⚡</span>
+          <div class="tsb-label-group">
+            <span class="tsb-label" id="tsbLabel">QUICK ACCESS</span>
+            <span class="tsb-hint"  id="tsbHint">Click any item to open directly</span>
+          </div>
+        </div>
+        <div class="tsb-tabs" id="tsbTabs"></div>
+        <button class="tsb-skip-all-btn" id="tsbSkipAllBtn">
+          <span class="tsb-skip-all-icon">⚡</span>
+          <span id="tsbSkipAllText">Skip All</span>
+        </button>
+      </div>
+
+      <!-- Item cards -->
+      <div class="items-row">
+
+        <!-- STEP 1 · Expectorant Spray -->
+        <div class="item-card" id="card-expectorant">
+          <div class="card-glow"></div>
+          <div class="card-step-badge" id="badge-expectorant">STEP 1</div>
+          <div class="card-img-wrap">
+            <img src="../Item/Expectorant_spray.png"
+                 class="card-img" alt="Expectorant Spray"
+                 onerror="this.style.display='none';
+                          document.getElementById('fb-expectorant').style.opacity='1'"/>
+            <div class="card-fallback" id="fb-expectorant">💊</div>
+          </div>
+          <div class="card-body">
+            <p class="card-name" id="cname-expectorant">Expectorant Spray</p>
+            <p class="card-hint" id="chint-expectorant">Loosens thick mucus</p>
+          </div>
+          <div class="dwell-bar-wrap">
+            <div class="dwell-bar-fill" id="bar-expectorant"></div>
+          </div>
+        </div>
+
+        <!-- STEP 2 · Protective Glove -->
+        <div class="item-card" id="card-glove">
+          <div class="card-glow"></div>
+          <div class="card-step-badge" id="badge-glove">STEP 2</div>
+          <div class="card-img-wrap">
+            <img src="../Item/Glove.png"
+                 class="card-img" alt="Protective Glove"
+                 onerror="this.style.display='none';
+                          document.getElementById('fb-glove').style.opacity='1'"/>
+            <div class="card-fallback" id="fb-glove">🧤</div>
+          </div>
+          <div class="card-body">
+            <p class="card-name" id="cname-glove">Protective Glove</p>
+            <p class="card-hint" id="chint-glove">PPE · Infection control</p>
+          </div>
+          <div class="dwell-bar-wrap">
+            <div class="dwell-bar-fill" id="bar-glove"></div>
+          </div>
+        </div>
+
+        <!-- STEP 3 · Suction Machine -->
+        <div class="item-card" id="card-suction">
+          <div class="card-glow"></div>
+          <div class="card-step-badge" id="badge-suction">STEP 3</div>
+          <div class="card-img-wrap">
+            <img src="../Item/suction_machine.png"
+                 class="card-img" alt="Suction Machine"
+                 onerror="this.style.display='none';
+                          document.getElementById('fb-suction').style.opacity='1'"/>
+            <div class="card-fallback" id="fb-suction">🔧</div>
+          </div>
+          <div class="card-body">
+            <p class="card-name" id="cname-suction">Suction Machine</p>
+            <p class="card-hint" id="chint-suction">Negative pressure device</p>
+          </div>
+          <div class="dwell-bar-wrap">
+            <div class="dwell-bar-fill" id="bar-suction"></div>
+          </div>
+        </div>
+
+        <!-- STEP 4 · Suction Catheter -->
+        <div class="item-card" id="card-tube">
+          <div class="card-glow"></div>
+          <div class="card-step-badge" id="badge-tube">STEP 4</div>
+          <div class="card-img-wrap">
+            <img src="../Item/Suction_tube.png"
+                 class="card-img" alt="Suction Catheter"
+                 onerror="this.style.display='none';
+                          document.getElementById('fb-tube').style.opacity='1'"/>
+            <div class="card-fallback" id="fb-tube">🩺</div>
+          </div>
+          <div class="card-body">
+            <p class="card-name" id="cname-tube">Suction Catheter</p>
+            <p class="card-hint" id="chint-tube">Direct airway clearance</p>
+          </div>
+          <div class="dwell-bar-wrap">
+            <div class="dwell-bar-fill" id="bar-tube"></div>
+          </div>
+        </div>
+
+      </div><!-- /items-row -->
+    </section><!-- /table-wrap -->
+
+    <!-- ═══════════════════════════════════════
+         INFO PANEL
+    ═══════════════════════════════════════ -->
+    <div class="info-panel hidden" id="infoPanel">
+      <div class="panel-header">
+        <span class="panel-item-icon" id="panelIcon">💊</span>
+        <div class="panel-header-text">
+          <h2 class="panel-title"    id="panelTitle">Item Name</h2>
+          <p  class="panel-subtitle" id="panelSubtitle">Description</p>
+        </div>
+        <button class="panel-close-btn" id="panelCloseBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="panelBody"></div>
+      <div class="panel-footer">
+        <span class="panel-footer-hint" id="panelFooterHint">
+          ✊ Fist to close · Video plays automatically
+        </span>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         FULLSCREEN VIDEO OVERLAY
+         · No skip button
+         · No tap hint
+         · No close button
+         · Locked — closes only when video ends
+    ═══════════════════════════════════════ -->
+    <div class="video-overlay hidden" id="videoOverlay">
+
+      <!-- Full-bleed video, letterboxed -->
+      <video id="itemVideo" class="item-video" playsinline preload="auto">
+        <source src="" type="video/mp4"/>
+      </video>
+
+      <!-- Only UI: thin progress bar at very bottom -->
+      <div class="video-progress-wrap">
+        <div class="video-progress-bar" id="videoProgressBar"></div>
+      </div>
+
+    </div><!-- /video-overlay -->
+
+    <!-- ═══════════════════════════════════════
+         DWELL RING  (follows fingertip)
+    ═══════════════════════════════════════ -->
+    <div class="dwell-ring hidden" id="dwellRing">
+      <svg viewBox="0 0 44 44" class="dwell-ring-svg">
+        <circle cx="22" cy="22" r="18" class="dwell-ring-track"/>
+        <circle cx="22" cy="22" r="18" class="dwell-ring-fill" id="dwellRingFill"/>
+      </svg>
+      <span class="dwell-ring-dot">☝️</span>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         TOAST
+    ═══════════════════════════════════════ -->
+    <div class="toast hidden" id="toast">
+      <span class="toast-icon" id="toastIcon">✅</span>
+      <span class="toast-msg"  id="toastMsg">Done</span>
+    </div>
+
+  </main><!-- /scene -->
+
+  <script src="../jvas/jvas_S1code.js"></script>
+</body>
+</html>
